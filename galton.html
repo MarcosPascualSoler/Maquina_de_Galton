@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Máquina de Galton</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:14px;color:#eaf1ff;background:#0d192b}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0}
+main{max-width:1200px;margin:auto;padding:15px 16px 20px}
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;gap:12px}
+.brand{display:flex;align-items:center;gap:11px}.mark{width:45px;height:45px;border-radius:13px;background:linear-gradient(140deg,#2767a2,#604bc7);display:grid;place-items:center;box-shadow:0 6px 25px #397cd42b;font-size:24px;color:#adf7e9}
+h1{font-size:clamp(23px,3vw,34px);line-height:1.04;letter-spacing:-.9px;margin:0;color:#f5f8ff}
+header .state{display:flex;align-items:center;gap:8px;color:#b9c9e2;font-weight:650;font-size:12px}
+.state-dot{width:9px;height:9px;border-radius:50%;background:#7b8ea8}.state-dot.live{background:#5ff0bd;box-shadow:0 0 10px #5ff0bd}.state-dot.paused{background:#ffcf74}
+.layout{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(270px,1fr);gap:14px;align-items:start}
+.panel{border:1px solid #293d59;border-radius:17px;background:#14233a;min-width:0;box-shadow:0 8px 26px #050e1924}
+.machine{overflow:hidden;padding:0}
+.board-top{padding:14px 16px 7px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.board-top h2{margin:0;font-size:14px;color:#eaf1ff;letter-spacing:.1px}
+.pill{display:inline-flex;align-items:center;gap:6px;border:1px solid #354b68;background:#1a2c46;border-radius:999px;padding:5px 9px;color:#bed3ec;font-size:12px;font-variant-numeric:tabular-nums}
+canvas{display:block;width:100%;height:560px;touch-action:pan-y}
+.legend{display:flex;flex-wrap:wrap;justify-content:center;gap:14px;padding:7px 12px 10px;font-size:11px;color:#b7c8e2}
+.legend span{display:inline-flex;align-items:center;gap:5px}.swatch{width:15px;height:7px;border-radius:3px;background:#5cd9bd}.swatch.exact{height:3px;background:#ffd277}.swatch.normal{height:0;border-top:2px dashed #b69bff;background:none}
+.board-note{font-size:11px;text-align:center;color:#95aac7;padding:0 10px 9px}
+.controls{padding:16px;display:grid;gap:15px}
+.group{display:grid;gap:8px}
+h2{font-size:15px;margin:0;color:#f3f6ff}h3{font-size:12px;margin:0;color:#afc3df}
+.labelrow{display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:650;color:#dce7f8;font-size:13px}
+.value{font-size:13px;font-weight:750;color:#6be1c8;font-variant-numeric:tabular-nums}
+input,button,select{font:inherit}
+input[type="range"]{width:100%;accent-color:#69e0c3;cursor:pointer;margin:0;height:20px}
+input[type="number"]{padding:9px 11px;background:#0e1b30;border:1px solid #3c526f;border-radius:9px;color:#f7fbff;width:100%;font-variant-numeric:tabular-nums;outline:none}
+.rangeticks{display:flex;justify-content:space-between;font-size:10px;color:#a6bad6;margin-top:-3px}
+button{color:#eaf3ff;background:#233750;border:1px solid #3b506f;padding:10px 9px;border-radius:9px;cursor:pointer;font-size:13px;font-weight:650;transition:background .15s,transform .15s}
+button:hover:not(:disabled){background:#30496b;transform:translateY(-1px)}
+button:disabled,input:disabled{opacity:.42;cursor:not-allowed}
+button:focus-visible,input:focus-visible{outline:2px solid #90e7ed;outline-offset:3px}
+button.primary{color:#102a31;background:linear-gradient(100deg,#67e3bc,#75ddd5);border-color:#69dfc3;font-weight:800;font-size:15px;padding:13px}
+button.primary:hover:not(:disabled){background:#8ff0d0}
+button.secondary{color:#cae2ff}
+button.danger{color:#ffc1cc;background:#342b43;border-color:#59405b}
+button.active{background:#32578b;border-color:#81a7ec;color:#f3f9ff}
+.quick{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.quick button{padding:9px 3px;font-size:12px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.toggle{display:flex;align-items:center;gap:8px;font-size:12px;color:#dce6f6;cursor:pointer}
+.toggle input{accent-color:#72e3c8;width:16px;height:16px}
+.rule{border-top:1px solid #2d415c}
+.muted{font-size:11px;color:#a8bdd9;line-height:1.45}
+.progress{height:7px;border-radius:8px;background:#263a54;overflow:hidden}.progress>div{height:100%;background:linear-gradient(90deg,#6be4bd,#68b8f4);width:0;transition:width .12s}
+.progress-caption{display:flex;justify-content:space-between;gap:8px;color:#b5c8e3;font-size:11px;font-variant-numeric:tabular-nums}
+.stats{margin-top:14px;padding:14px}
+.stats h2{margin-bottom:11px}
+.metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
+.metric{background:#1b2e49;border:1px solid #304763;border-radius:11px;padding:10px;min-width:0}
+.metric span{display:block;font-size:11px;color:#abc0dc;line-height:1.25}
+.metric strong{display:block;font-size:clamp(17px,2.4vw,27px);line-height:1.1;margin-top:7px;font-variant-numeric:tabular-nums;color:#f4f9ff}
+.metric strong.teal{color:#76e6c6}.metric small{display:block;font-size:11px;color:#eec979;margin-top:5px}
+details{margin-top:12px;padding:13px 15px}
+summary{cursor:pointer;font-weight:700;color:#e5efff}
+.table-scroll{max-height:230px;overflow:auto;margin-top:11px}
+table{width:100%;border-collapse:collapse;font-size:12px;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}th,td{padding:8px 9px;border-bottom:1px solid #30425c}th{position:sticky;top:0;background:#1d304b;color:#c5d5ed;font-size:11px}td:first-child,th:first-child{text-align:left}
+.foot{display:flex;justify-content:space-between;align-items:center;margin-top:10px;gap:8px}
+.note{font-size:12px;color:#b6c8e1;line-height:1.5}.note strong{color:#e9f2ff}
+@media(max-width:850px){.layout{grid-template-columns:1fr}.controls{grid-template-columns:1fr 1fr;gap:13px}.controls>.rule{display:none}.controls>.wide{grid-column:1/-1}canvas{height:520px}}
+@media(max-width:520px){main{padding:10px 5px 14px}header{margin-bottom:12px}.mark{width:36px;height:36px}.state{font-size:10px!important}.controls{grid-template-columns:1fr}.controls>.wide{grid-column:auto}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}canvas{height:455px}.board-top{padding:11px 9px 3px}.legend{gap:9px}.stats{padding:10px}.panel{border-radius:13px}}
+@media(prefers-reduced-motion:reduce){button,.progress>div{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="brand"><div class="mark" aria-hidden="true">✦</div><h1>Máquina de Galton</h1></div>
+  <div class="state"><span class="state-dot" id="stateDot"></span><span id="state">Preparada</span></div>
+</header>
+<div class="layout">
+  <section class="panel machine" aria-label="Máquina de Galton animada">
+    <div class="board-top"><h2>Tablero de Galton</h2><span class="pill" id="boardConfig">12 filas · p = 0,50</span></div>
+    <canvas id="board" aria-label="Tablero triangular de obstáculos, bolas animadas y compartimentos de frecuencias"></canvas>
+    <div class="legend"><span><i class="swatch"></i>Experimental</span><span id="exactLegend"><i class="swatch exact"></i>Binomial teórica</span><span id="normalLegend" hidden><i class="swatch normal"></i>Aproximación normal</span></div>
+    <div class="board-note">Alturas proporcionales a frecuencias relativas. Los compartimentos muestran los recuentos reales.</div>
+  </section>
+  <section class="panel controls">
+    <div class="group">
+      <h2>Configura el experimento</h2>
+      <label class="labelrow" for="rows">Filas de obstáculos <b class="value" id="rowsVal">12</b></label>
+      <input type="range" min="4" max="24" value="12" step="1" id="rows">
+      <div class="rangeticks"><span>4</span><span>24</span></div>
+      <label class="labelrow" for="prob">Probabilidad hacia la derecha <b class="value" id="probVal">0,50</b></label>
+      <input type="range" min="0" max="1" value=".5" step=".05" id="prob">
+      <div class="rangeticks"><span>0 · izquierda</span><span>0,5</span><span>1 · derecha</span></div>
+      <span class="muted">Cambiar filas o probabilidad reinicia la muestra.</span>
+    </div>
+    <div class="rule"></div>
+    <div class="group">
+      <h2>Soltar bolas</h2>
+      <div class="quick" aria-label="Número de bolas">
+        <button data-amount="1">1</button><button data-amount="100" class="active">100</button><button data-amount="1000">1.000</button><button data-amount="10000">10.000</button>
+      </div>
+      <label class="labelrow" for="amount">Número de bolas</label>
+      <input id="amount" type="number" min="1" max="100000" step="1" value="100">
+      <div class="two"><button id="modeFull" class="active" aria-pressed="true">Animación completa</button><button id="modeMass" aria-pressed="false">Masiva</button></div>
+      <div class="muted" id="modeNote">Se anima cada una de las bolas.</div>
+      <label class="labelrow" for="speed">Velocidad <b class="value" id="speedVal">1,5×</b></label>
+      <input id="speed" type="range" min=".25" max="5" step=".25" value="1.5">
+      <button id="launch" class="primary">▶ Soltar bolas</button>
+      <div class="two"><button id="single" class="secondary">+ 1 bola</button><button id="pause" disabled>❚❚ Pausar</button></div>
+      <div class="two"><button id="stop" class="danger" disabled>■ Detener</button><button id="reset">↻ Reiniciar</button></div>
+      <div class="progress"><div id="fill"></div></div>
+      <div class="progress-caption"><span id="progressText">Sin simulación activa</span><span id="inFlight">0 en caída</span></div>
+    </div>
+    <div class="rule"></div>
+    <div class="group">
+      <h2>Comparar distribuciones</h2>
+      <label class="toggle"><input id="showExact" type="checkbox" checked> Binomial teórica</label>
+      <label class="toggle"><input id="showNormal" type="checkbox"> Aproximación normal</label>
+      <div id="normalNote" class="muted" hidden></div>
+    </div>
+  </section>
+</div>
+<section class="panel stats">
+  <h2>Resultados del experimento</h2>
+  <div class="metrics">
+    <div class="metric"><span>Bolas acumuladas</span><strong class="teal" id="total">0</strong><small>Recuento real</small></div>
+    <div class="metric"><span>Media experimental</span><strong id="mean">—</strong><small id="meanTheory">Teórica: 6</small></div>
+    <div class="metric"><span>Varianza experimental</span><strong id="variance">—</strong><small id="varTheory">Teórica: 3</small></div>
+    <div class="metric"><span>Desviación típica exp.</span><strong id="sd">—</strong><small id="sdTheory">Teórica: 1,732</small></div>
+    <div class="metric"><span>Desviaciones a la derecha (X)</span><strong id="model">B(12; 0,50)</strong><small>Modelo binomial</small></div>
+  </div>
+</section>
+<details class="panel" id="detailTable">
+  <summary>Tabla de frecuencias y probabilidades</summary>
+  <div class="table-scroll"><table><thead><tr><th>Derechas (k)</th><th>Frecuencia</th><th>Experimental %</th><th>Binomial %</th></tr></thead><tbody id="table"></tbody></table></div>
+  <div class="foot"><span class="muted">La frecuencia experimental se calcula con las bolas que ya han llegado.</span><button id="download">Descargar CSV</button></div>
+</details>
+<details class="panel">
+  <summary>¿Qué estamos observando?</summary>
+  <div class="note"><p>Cada bola realiza <strong>n ensayos de Bernoulli independientes</strong>, uno por fila. La variable X cuenta las veces que se desvía hacia la derecha. Por eso X sigue una distribución binomial con parámetros n y p.</p><p><strong>Media:</strong> np. <strong>Varianza:</strong> np(1−p). La varianza experimental utiliza divisor N, el número de bolas acumuladas. Con muchas bolas, las frecuencias relativas se aproximan a las probabilidades.</p><p>La aproximación normal se calcula integrando una normal de media np y varianza np(1−p) en los intervalos [k−0,5, k+0,5]. Suele funcionar mejor si np y n(1−p) son suficientemente grandes. La simulación es un modelo de probabilidades, no una simulación física de colisiones entre bolas.</p></div>
+</details>
+</main>
+<script>
+"use strict";
+// Estadística: una decisión Bernoulli independiente por fila.
+function drawPath(n,p,rng=Math.random){
+  let k=0,steps=[0];
+  for(let i=0;i<n;i++){k+=Number(rng()<p);steps.push(k)}
+  return steps;
+}
+function sampleK(n,p,rng=Math.random){let k=0;for(let i=0;i<n;i++)k+=Number(rng()<p);return k}
+function binomial(n,p){
+  let probs=[];
+  for(let k=0;k<=n;k++){let c=1;for(let i=1;i<=k;i++)c*=((n-i+1)/i);probs.push(c*p**k*(1-p)**(n-k))}
+  return probs;
+}
+function empirical(counts){
+  let N=counts.reduce((a,b)=>a+b,0);if(!N)return {N,mean:null,variance:null,sd:null};
+  let mean=counts.reduce((a,v,k)=>a+k*v,0)/N;
+  let variance=counts.reduce((a,v,k)=>a+(k-mean)**2*v,0)/N;
+  return {N,mean,variance,sd:Math.sqrt(variance)};
+}
+function erf(x){let sign=x<0?-1:1;x=Math.abs(x);let t=1/(1+.3275911*x);return sign*(1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-.284496736)*t+.254829592)*t*Math.exp(-x*x))}
+function normalApprox(n,p){
+  let mu=n*p,sd=Math.sqrt(n*p*(1-p));if(!sd)return null;
+  let cdf=x=>.5*(1+erf((x-mu)/(sd*Math.SQRT2)));
+  return Array.from({length:n+1},(_,k)=>Math.max(0,cdf(k+.5)-cdf(k-.5)));
+}
+function batchSize(total,visual,index){return Math.floor((index+1)*total/visual)-Math.floor(index*total/visual)}
+const $=id=>document.getElementById(id);
+const canvas=$('board'),ctx=canvas.getContext('2d');
+const palette=['#66e5c4','#62b9ff','#ffc76a','#ec8abd','#ac9bff','#ff9e7b'];
+const fmt=(x,d=0)=>x==null?'—':Number(x).toLocaleString('es-ES',{maximumFractionDigits:d});
+const decimal=x=>Number(x).toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2});
+let n=12,p=.5,counts=Array(n+1).fill(0),mode='full',balls=[],job=null,paused=false,last=0,spawnTimer=0,dirty=true,statsDirty=true,controlClock=0,statsClock=0,flashes=[];
+let W=720,H=560,dpr=1,exact=binomial(n,p),approx=normalApprox(n,p);
+function resize(){const r=canvas.getBoundingClientRect();W=Math.max(280,r.width);H=Math.max(420,r.height);dpr=Math.min(2,window.devicePixelRatio||1);canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);dirty=true}
+function geom(){
+  const side=Math.max(34,Math.min(48,W*.07)),dx=(W-2*side)/(n+1),top=64,base=H*.65,dy=(base-top-12)/n;
+  return {side,dx,top,base,dy,bottom:H-58,cx:W/2,radius:Math.min(7.5,Math.max(2.4,dx*.14),dy*.28)};
+}
+function pegX(g,r,k){return g.cx+(k-r/2)*g.dx}
+function pegY(g,r){return g.top+r*g.dy}
+function displayScale(){const N=counts.reduce((a,b)=>a+b,0);let vals=counts.map(c=>N?c/N:0);let max=Math.max(.001,...vals,...($('showExact').checked?exact:[]),...($('showNormal').checked&&approx?approx:[]));return {N,vals,max}}
+function rounded(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,Math.min(r,w/2,h/2))}
+function dot(x,y,r,color){ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill()}
+function ballDraw(x,y,r,color){
+  const grad=ctx.createRadialGradient(x-r*.32,y-r*.38,r*.08,x,y,r);grad.addColorStop(0,'#ffffff');grad.addColorStop(.28,color);grad.addColorStop(1,color+'bb');ctx.fillStyle=grad;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+}
+function draw(){
+  const g=geom(),{N,vals,max}=displayScale(),h=g.bottom-g.base-12;
+  ctx.clearRect(0,0,W,H);
+  const bg=ctx.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#0c182b');bg.addColorStop(.62,'#142743');bg.addColorStop(1,'#0d192c');ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+  // Panel de cristal, embudo y guías laterales.
+  ctx.strokeStyle='#344966';ctx.lineWidth=1;rounded(8,7,W-16,H-15,13);ctx.stroke();
+  const funnel=ctx.createLinearGradient(g.cx-32,0,g.cx+32,0);funnel.addColorStop(0,'#415b7b');funnel.addColorStop(.5,'#233a56');funnel.addColorStop(1,'#597392');
+  ctx.beginPath();ctx.moveTo(g.cx-31,15);ctx.lineTo(g.cx+31,15);ctx.lineTo(g.cx+9,43);ctx.lineTo(g.cx-9,43);ctx.closePath();ctx.fillStyle=funnel;ctx.fill();ctx.strokeStyle='#6683a3';ctx.stroke();
+  ctx.strokeStyle='#38516d';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(g.cx-17,44);ctx.lineTo(pegX(g,n,0)-g.dx*.5,g.base);ctx.moveTo(g.cx+17,44);ctx.lineTo(pegX(g,n,n)+g.dx*.5,g.base);ctx.stroke();
+  // Puntos luminosos del tablero triangular.
+  for(let r=0;r<n;r++){
+    for(let k=0;k<=r;k++){let x=pegX(g,r,k),y=pegY(g,r),pr=Math.max(2.2,Math.min(5.2,g.radius*.8));
+      const gr=ctx.createRadialGradient(x-pr*.34,y-pr*.4,.15,x,y,pr);gr.addColorStop(0,'#f1f8ff');gr.addColorStop(.4,'#a1b4ce');gr.addColorStop(1,'#48627f');
+      ctx.fillStyle=gr;ctx.beginPath();ctx.arc(x,y,pr,0,Math.PI*2);ctx.fill();
+    }
+  }
+  for(const f of flashes){const x=pegX(g,f.row,f.k),y=pegY(g,f.row);ctx.strokeStyle=f.color+Math.round(150*Math.max(0,1-f.age/.27)).toString(16).padStart(2,'0');ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(x,y,3+f.age*25,0,Math.PI*2);ctx.stroke()}
+  // Compartimentos que forman el histograma, con frecuencia relativa real.
+  ctx.font='10px system-ui';ctx.textAlign='right';ctx.fillStyle='#92a9c7';
+  for(let i=1;i<=3;i++){let y=g.bottom-h*i/3;ctx.strokeStyle='#253b56';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(g.side,y);ctx.lineTo(W-g.side,y);ctx.stroke();ctx.fillStyle='#92a9c7';ctx.fillText(fmt(100*max*i/3,1)+'%',g.side-4,y+3)}
+  for(let k=0;k<=n;k++){
+    let x=pegX(g,n,k),bw=g.dx*.82,barH=h*vals[k]/max;
+    rounded(x-bw/2,g.base+3,bw,g.bottom-g.base-3,3);ctx.fillStyle='#182a42';ctx.fill();ctx.strokeStyle='#344b66';ctx.lineWidth=1;ctx.stroke();
+    if(barH>0){
+      const gr=ctx.createLinearGradient(0,g.bottom-barH,0,g.bottom);gr.addColorStop(0,'#76e3c8');gr.addColorStop(1,'#246f8f');
+      rounded(x-bw/2+1,g.bottom-barH,Math.max(1,bw-2),barH,3);ctx.fillStyle=gr;ctx.fill();
+      // Separadores sutiles evocan las capas de bolas acumuladas.
+      ctx.strokeStyle='#c9f8ef35';ctx.lineWidth=1;let spacing=Math.max(5,Math.min(12,g.dx*.28));
+      for(let y=g.bottom-spacing;y>g.bottom-barH+2;y-=spacing){ctx.beginPath();ctx.moveTo(x-bw/2+3,y);ctx.lineTo(x+bw/2-3,y);ctx.stroke()}
+      const dr=Math.min(3.1,Math.max(1.3,bw/8));
+      for(let y=g.bottom-dr-2;y>g.bottom-barH+dr;y-=dr*2.7){for(let bx=x-bw/2+dr+3;bx<x+bw/2-dr-2;bx+=dr*2.8)dot(bx,y,dr,'#c7ffff30')}
+    }
+    const showTick=n<=14||W>650||k%2===0||k===n;
+    if(showTick){ctx.textAlign='center';ctx.font='11px system-ui';ctx.fillStyle='#b8cce4';ctx.fillText(String(k),x,g.bottom+16)}
+    if(counts[k]&& (g.dx>=24||counts[k]===Math.max(...counts))){ctx.font='bold 10px system-ui';ctx.fillStyle='#e2f5ff';ctx.textAlign='center';ctx.fillText(fmt(counts[k]),x,Math.max(g.base+13,g.bottom-barH-4))}
+  }
+  // Curvas: puntos de la masa binomial y aproximación con corrección de continuidad.
+  function curve(values,color,dashed){
+    if(!values)return;ctx.strokeStyle=color;ctx.lineWidth=2;ctx.setLineDash(dashed?[5,4]:[]);ctx.beginPath();
+    values.forEach((v,k)=>{let x=pegX(g,n,k),y=g.bottom-h*v/max;k?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke();ctx.setLineDash([]);
+    if(!dashed)values.forEach((v,k)=>{if(v>0.00001)dot(pegX(g,n,k),g.bottom-h*v/max,Math.min(3,g.dx*.13),color)})
+  }
+  if($('showExact').checked)curve(exact,'#ffd277',false);if($('showNormal').checked)curve(approx,'#bb9dfc',true);
+  ctx.strokeStyle='#4b6685';ctx.beginPath();ctx.moveTo(g.side,g.bottom);ctx.lineTo(W-g.side,g.bottom);ctx.stroke();
+  ctx.font='11px system-ui';ctx.textAlign='center';ctx.fillStyle='#bacce8';ctx.fillText('Número de desviaciones a la derecha (k)',W/2,H-19);
+  // Las trayectorias son las mismas que se contabilizan al llegar abajo.
+  for(const b of balls){
+    let x,y,r=g.radius;
+    if(b.row<0){x=g.cx;y=26+(g.top-r-4-26)*b.t}
+    else if(b.row<n){
+      let a=b.path[b.row],next=b.path[b.row+1],t=Math.min(1,b.t),y0=pegY(g,b.row)-r-3;
+      x=pegX(g,b.row,a)+(pegX(g,b.row+1,next)-pegX(g,b.row,a))*t;
+      y=y0+g.dy*t-Math.sin(Math.PI*t)*g.dy*.24;
+    }else{
+      x=pegX(g,n,b.path[n]);let target=g.bottom-h*vals[b.path[n]]/max-r;
+      const start=g.base-12-r-3;y=start+(Math.max(start,target)-start)*Math.min(1,b.t);
+    }
+    ctx.globalAlpha=.16;dot(x,y-r*.4,r*1.6,b.color);ctx.globalAlpha=1;ballDraw(x,y,r,b.color);
+  }
+  dirty=false;
+}
+function setMode(m){
+  if(job)return;mode=m;
+  $('modeFull').classList.toggle('active',m==='full');$('modeMass').classList.toggle('active',m==='mass');
+  $('modeFull').setAttribute('aria-pressed',String(m==='full'));$('modeMass').setAttribute('aria-pressed',String(m==='mass'));updateModeNote()
+}
+function requested(){let v=Math.floor(Number($('amount').value));return Number.isFinite(v)?Math.max(1,Math.min(100000,v)):100}
+function updateModeNote(){
+  let total=requested(),shown=mode==='mass'?Math.min(total,120):total,speed=Number($('speed').value),sec=Math.ceil((shown/15+(n+3)/6.7)/speed);
+  $('modeNote').textContent=(mode==='mass'?'Se animan '+fmt(shown)+' bolas representativas; se contabilizan todas.':'Se anima cada una de las '+fmt(total)+' bolas.')+' Duración aprox.: '+(sec<60?sec+' s':Math.ceil(sec/60)+' min')+'.';
+}
+function renderStats(){
+  const e=empirical(counts),mu=n*p,v=n*p*(1-p);
+  $('total').textContent=fmt(e.N);$('mean').textContent=fmt(e.mean,3);$('variance').textContent=fmt(e.variance,3);$('sd').textContent=fmt(e.sd,3);
+  $('meanTheory').textContent='Teórica: '+fmt(mu,3);$('varTheory').textContent='Teórica: '+fmt(v,3);$('sdTheory').textContent='Teórica: '+fmt(Math.sqrt(v),3);
+  $('model').textContent='B('+n+'; '+decimal(p)+')';
+  $('boardConfig').textContent=n+' filas · p = '+decimal(p);$('rowsVal').textContent=n;$('probVal').textContent=decimal(p);
+  $('table').innerHTML=counts.map((c,k)=>'<tr><td>'+k+'</td><td>'+fmt(c)+'</td><td>'+(e.N?fmt(100*c/e.N,3):'—')+'</td><td>'+fmt(100*exact[k],3)+'</td></tr>').join('');
+  let message=!approx?'No existe una normal no degenerada cuando p = 0 o p = 1.':(mu>=5&&n*(1-p)>=5?'Se cumplen las condiciones orientativas np ≥ 5 y n(1−p) ≥ 5.':'Aproximación poco adecuada: np o n(1−p) es menor que 5.');
+  $('normalNote').textContent=message;
+  statsDirty=false;
+}
+function renderControls(){
+  const busy=!!job;['rows','prob','amount','modeFull','modeMass','launch','single'].forEach(id=>$(id).disabled=busy);
+  document.querySelectorAll('[data-amount]').forEach(btn=>btn.disabled=busy);
+  $('pause').disabled=$('stop').disabled=!busy;
+  $('pause').textContent=paused?'▶ Continuar':'❚❚ Pausar';
+  $('stateDot').className='state-dot'+(paused?' paused':busy?' live':'');
+  if(busy)$('state').textContent=paused?'En pausa':'En movimiento';
+  $('inFlight').textContent=fmt(balls.length)+' en caída';
+  if(job){$('fill').style.width=(100*job.completed/job.total)+'%';$('progressText').textContent=fmt(job.completed)+' / '+fmt(job.total)+' bolas'}
+}
+function begin(total,forceFull=false){
+  if(job)return;
+  total=Math.max(1,Math.min(100000,Math.floor(total)));
+  const visual=forceFull||mode==='full'?total:Math.min(total,120);
+  job={total,visual,launched:0,completed:0};paused=false;spawnTimer=1;balls=[];renderControls();dirty=true
+}
+function spawn(){
+  if(!job||job.launched>=job.visual)return;
+  const i=job.launched++;
+  balls.push({path:drawPath(n,p),row:-1,t:0,color:palette[i%palette.length],batch:batchSize(job.total,job.visual,i)});
+}
+function land(b){
+  const k=b.path[n];counts[k]++;
+  // Las no animadas se simulan de forma independiente, no se multiplican los resultados de la visible.
+  for(let i=1;i<b.batch;i++)counts[sampleK(n,p)]++;
+  job.completed+=b.batch;statsDirty=true;
+}
+function tick(now){
+  const dt=last?Math.min(.06,(now-last)/1000):0;last=now;
+  if(job&&!paused){
+    const speed=Number($('speed').value),step=dt*speed;
+    spawnTimer+=step;
+    while(job.launched<job.visual&&balls.length<180&&spawnTimer>=1/15){spawn();spawnTimer-=1/15}
+    if(job.launched===job.visual||balls.length>=180)spawnTimer=Math.min(spawnTimer,1/15);
+    for(let i=balls.length-1;i>=0;i--){
+      const b=balls[i];b.t+=step*(b.row===n?4.5:6.7);
+      while(b.t>=1){
+        b.t-=1;
+        if(b.row===n){land(b);balls.splice(i,1);break}
+        b.row++;
+        if(b.row<n)flashes.push({row:b.row,k:b.path[b.row],age:0,color:b.color});
+      }
+    }
+    for(const f of flashes)f.age+=step;flashes=flashes.filter(f=>f.age<.27).slice(-200);
+    dirty=true;
+    if(job.completed===job.total){renderControls();job=null;paused=false;$('state').textContent='Completada';renderControls();$('fill').style.width='100%'}
+    else if(now-controlClock>=100){renderControls();controlClock=now}
+  }
+  if(statsDirty&&(now-statsClock>=100||!job)){renderStats();statsClock=now}
+  if(dirty)draw();requestAnimationFrame(tick)
+}
+function stop(clear=false){
+  job=null;balls=[];flashes=[];paused=false;spawnTimer=0;dirty=true;
+  if(clear){counts=Array(n+1).fill(0);$('fill').style.width='0%';$('progressText').textContent='Sin simulación activa';$('state').textContent='Preparada'}
+  else{$('state').textContent='Detenida';$('progressText').textContent='Se conservan las bolas acumuladas'}
+  renderControls();renderStats()
+}
+function changeConfig(){
+  if(job)return;
+  n=Number($('rows').value);p=Number($('prob').value);exact=binomial(n,p);approx=normalApprox(n,p);stop(true);updateModeNote()
+}
+$('rows').oninput=changeConfig;$('prob').oninput=changeConfig;
+$('modeFull').onclick=()=>setMode('full');$('modeMass').onclick=()=>setMode('mass');
+document.querySelectorAll('[data-amount]').forEach(btn=>btn.onclick=()=>{$('amount').value=btn.dataset.amount;document.querySelectorAll('[data-amount]').forEach(b=>b.classList.toggle('active',b===btn));if(requested()>=1000)setMode('mass');else setMode('full');updateModeNote()});
+$('amount').oninput=()=>{document.querySelectorAll('[data-amount]').forEach(b=>b.classList.toggle('active',Number(b.dataset.amount)===requested()));updateModeNote()};
+$('speed').oninput=()=>{$('speedVal').textContent=fmt(Number($('speed').value),2)+'×';updateModeNote()};
+$('launch').onclick=()=>{$('amount').value=requested();begin(requested())};$('single').onclick=()=>begin(1,true);
+$('pause').onclick=()=>{if(job){paused=!paused;renderControls()}};
+$('stop').onclick=()=>stop(false);$('reset').onclick=()=>stop(true);
+$('showExact').onchange=()=>{$('exactLegend').hidden=!$('showExact').checked;dirty=true};
+$('showNormal').onchange=()=>{$('normalLegend').hidden=$('normalNote').hidden=!$('showNormal').checked;dirty=true};
+$('download').onclick=()=>{let e=empirical(counts),csv='k;frecuencia;frecuencia_relativa;probabilidad_binomial\r\n'+counts.map((c,k)=>[k,c,e.N?(c/e.N).toFixed(8):'',exact[k].toFixed(8)].join(';')).join('\r\n');let url=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));let a=document.createElement('a');a.href=url;a.download='galton-n'+n+'-p'+p+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+new ResizeObserver(resize).observe(canvas);resize();renderStats();renderControls();updateModeNote();requestAnimationFrame(tick);
+</script>
+</body>
+</html>
